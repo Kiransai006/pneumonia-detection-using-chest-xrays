@@ -1,8 +1,18 @@
 import { render, screen } from '@testing-library/react';
 import App from './App';
 
-test('renders learn react link', () => {
+beforeEach(() => {
+  localStorage.clear();
+});
+
+test('shows the login page when the user is not logged in', () => {
   render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+  expect(screen.getByText(/please log in to use the application/i)).toBeInTheDocument();
+  expect(screen.getByPlaceholderText(/username/i)).toBeInTheDocument();
+});
+
+test('shows the app navigation when the user is already logged in', () => {
+  localStorage.setItem('loggedIn', 'true');
+  render(<App />);
+  expect(screen.queryByText(/please log in to use the application/i)).not.toBeInTheDocument();
 });
