@@ -5,7 +5,7 @@ pipeline {
     agent any
 
     parameters {
-        string(name: 'AWS_REGION', defaultValue: 'eu-west-1', description: 'ECR region (eu-west-1 = Ireland)')
+        string(name: 'AWS_REGION', defaultValue: 'eu-north-1', description: 'ECR region (eu-north-1 = Stockholm)')
         booleanParam(name: 'FAIL_ON_CRITICAL', defaultValue: true, description: 'Fail the build if Trivy finds fixable CRITICAL vulnerabilities')
     }
 
