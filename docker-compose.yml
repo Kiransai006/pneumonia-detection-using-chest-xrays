@@ -23,11 +23,11 @@ services:
   frontend:
     build:
       context: ./web_application/frontend
+      args:
+        REACT_APP_API_BASE_URL: http://localhost:5001
     restart: unless-stopped
-    environment:
-      REACT_APP_API_BASE_URL: http://localhost:5001
     ports:
-      - "3002:3000"
+      - "3002:80"
     depends_on:
       - backend
 
