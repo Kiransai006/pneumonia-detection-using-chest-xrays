@@ -5,7 +5,6 @@ pipeline {
     agent any
 
     parameters {
-        string(name: 'AWS_ACCOUNT_ID', defaultValue: '123456789012', description: 'AWS account that owns the ECR repositories')
         string(name: 'AWS_REGION', defaultValue: 'eu-west-1', description: 'ECR region (eu-west-1 = Ireland)')
         booleanParam(name: 'FAIL_ON_CRITICAL', defaultValue: true, description: 'Fail the build if Trivy finds fixable CRITICAL vulnerabilities')
     }
@@ -19,7 +18,6 @@ pipeline {
     }
 
     environment {
-        ECR_REGISTRY  = "${params.AWS_ACCOUNT_ID}.dkr.ecr.${params.AWS_REGION}.amazonaws.com"
         BACKEND_REPO  = 'pneumonia-backend'
         FRONTEND_REPO = 'pneumonia-frontend'
         SCANNER_HOME  = tool 'sonar-scanner'      // Manage Jenkins > Tools > SonarQube Scanner installations
@@ -33,6 +31,9 @@ pipeline {
                 script {
                     def shortSha = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
                     env.IMAGE_TAG = "${env.BUILD_NUMBER}-${shortSha}"
+                    // Account ID comes from the EC2 instance's IAM role - nothing hard-coded
+                    def accountId = sh(script: 'aws sts get-caller-identity --query Account --output text', returnStdout: true).trim()
+                    env.ECR_REGISTRY = "${accountId}.dkr.ecr.${params.AWS_REGION}.amazonaws.com"
                 }
                 echo "Image tag: ${env.IMAGE_TAG}"
             }
@@ -133,17 +134,13 @@ pipeline {
 
         stage('Push to ECR') {
             steps {
-                // Remove this wrapper if Jenkins runs on EC2 with an IAM role that can push to ECR
-                withCredentials([aws(credentialsId: 'aws-ecr-creds',
-                                     accessKeyVariable: 'AWS_ACCESS_KEY_ID',
-                                     secretKeyVariable: 'AWS_SECRET_ACCESS_KEY')]) {
-                    sh '''
-                        aws ecr get-login-password --region ${AWS_REGION} \
-                            | docker login --username AWS --password-stdin ${ECR_REGISTRY}
-                        docker push ${ECR_REGISTRY}/${BACKEND_REPO}:${IMAGE_TAG}
-                        docker push ${ECR_REGISTRY}/${FRONTEND_REPO}:${IMAGE_TAG}
-                    '''
-                }
+                // Uses the EC2 instance's IAM role (jenkins-ec2-role): no access keys stored in Jenkins
+                sh '''
+                    aws ecr get-login-password --region ${AWS_REGION} \
+                        | docker login --username AWS --password-stdin ${ECR_REGISTRY}
+                    docker push ${ECR_REGISTRY}/${BACKEND_REPO}:${IMAGE_TAG}
+                    docker push ${ECR_REGISTRY}/${FRONTEND_REPO}:${IMAGE_TAG}
+                '''
             }
         }
     }
